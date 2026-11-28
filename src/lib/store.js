@@ -87,6 +87,8 @@ function wire(el) {
 
 // ---------------- YouTube A/B players ----------------
 const yt = { players: [null, null], active: 0, ready: null, preloadedFor: null };
+// Music-first: ask YouTube for a light stream (the tile is small anyway), so songs start fast and buffer less on mobile data.
+const LIGHT_Q = window.Capacitor?.isNativePlatform?.() || matchMedia('(max-width: 900px)').matches ? 'small' : 'medium';
 export function mountYouTube(elA, elB) {
   if (yt.ready) return yt.ready;
   yt.ready = YT.loadApi().then((api) => Promise.all([elA, elB].map((el, i) => new Promise((resolve) => {
@@ -103,7 +105,7 @@ export function mountYouTube(elA, elB) {
           }
           if (state.activeKind !== 'youtube') return;
           if (e.data === 0) onEnded();
-          else if (e.data === 1) { setState({ playing: true, loading: false, duration: p.getDuration() || state.duration }); try { p.setPlaybackQuality('highres'); } catch {} }
+          else if (e.data === 1) { setState({ playing: true, loading: false, duration: p.getDuration() || state.duration }); try { p.setPlaybackQuality(LIGHT_Q); } catch {} }
           else if (e.data === 2) setState({ playing: false });
           else if (e.data === 3) setState({ loading: true });
         },
@@ -170,7 +172,7 @@ async function start(from = 0) {
       const standby = yt.players[1 - yt.active];
       if (yt.preloadedFor === p.videoId && from === 0) { // gapless swap
         ytActive().pauseVideo(); yt.active = 1 - yt.active; standby.unMute(); standby.setVolume(state.volume * 100); standby.playVideo();
-      } else { ytActive().loadVideoById({ videoId: p.videoId, startSeconds: from }); }
+      } else { ytActive().loadVideoById({ videoId: p.videoId, startSeconds: from, suggestedQuality: LIGHT_Q }); }
       yt.preloadedFor = null;
       setState({ ytActive: yt.active });
     } else if (p.source === 'audius') {
@@ -322,9 +324,18 @@ setInterval(() => {
   const dur = state.activeKind === 'audius' ? els[elActive].duration || state.duration : state.duration;
   if (state.activeKind === 'demo' && pos >= dur) { synth.stop(); return onEnded(); }
   setState({ position: pos, duration: dur });
-  if (dur && dur - pos < 20) preloadNext();
+  if (dur && dur - pos < 35) preloadNext();
+  else if (pos > 4) matchNext();
 }, 250);
 
+// Find the next song's YouTube match early (cached for good), so the next song starts without a lookup.
+let matchKey = null;
+function matchNext() {
+  const t = state.queue[state.shuffle ? -1 : nextIndex(true)];
+  if (!t || matchKey === t.id) return;
+  matchKey = t.id;
+  resolvePlayable(t).catch(() => {});
+}
 let preloadKey = null;
 async function preloadNext() {
   const i = state.shuffle ? -1 : nextIndex(true);
@@ -336,7 +347,7 @@ async function preloadNext() {
     const p = await resolvePlayable(t);
     if (p.source === 'youtube' && state.activeKind === 'youtube' && yt.players[1]) {
       const standby = yt.players[1 - yt.active];
-      yt.preloading = true; standby.mute(); standby.loadVideoById(p.videoId, 0); yt.preloadedFor = p.videoId;
+      yt.preloading = true; standby.mute(); standby.loadVideoById({ videoId: p.videoId, startSeconds: 0, suggestedQuality: LIGHT_Q }); yt.preloadedFor = p.videoId;
     } else if (p.source === 'audius') {
       const el = els[1 - elActive];
       if (el.dataset.id !== p.id) { el.crossOrigin = 'anonymous'; el.src = p.stream; el.dataset.id = p.id; el.load(); }

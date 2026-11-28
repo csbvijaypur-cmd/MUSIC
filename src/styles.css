@@ -647,3 +647,19 @@ button, .card, .col-card, .mood, .track-row { touch-action: manipulation; }
 /* QA fixes */
 .spot-info { width: 100%; overflow: hidden; }
 .cards.shelf { overflow-anchor: none; }
+
+/* v1.0.33 polish: compact playlist / library headers on phones */
+@media (max-width: 900px) {
+  .lib-head { display: grid; grid-template-columns: 116px minmax(0, 1fr); column-gap: 16px; row-gap: 0; align-items: center; margin-bottom: 18px; }
+  .lib-head > div:not(.lib-art) { display: contents; }
+  .lib-art { grid-column: 1; grid-row: 1 / span 3; width: 116px; height: 116px; border-radius: 18px; }
+  .lib-art svg { width: 40px; height: 40px; }
+  .lib-head .kicker, .lib-head h1, .lib-head .muted { grid-column: 2; margin: 0; }
+  .lib-head .kicker { align-self: end; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+  .lib-head h1 { font-size: 24px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lib-head .muted { align-self: start; font-size: 13px; margin-top: 2px; }
+  .lib-head .row-btns { grid-column: 1 / -1; margin-top: 14px; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .lib-head .row-btns::-webkit-scrollbar { display: none; }
+  .lib-head .btn { margin-top: 0; min-height: 40px; padding: 0 16px; font-size: 14px; flex: none; }
+  .back-btn { margin-bottom: 10px; }
+}
